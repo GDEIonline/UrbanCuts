@@ -3,7 +3,7 @@ import "@fontsource/big-shoulders-display/800";
 import "@fontsource/work-sans/400";
 import "@fontsource/work-sans/500";
 import "@fontsource/work-sans/600";
-import "@fontsource/yellowtail/400";
+import "@fontsource/lobster/400";
 import "./globals.css";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
