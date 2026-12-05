@@ -114,10 +114,9 @@ export const demoRepo: Repo = {
     if (patch.ends_at) next.ends_at = new Date(patch.ends_at).toISOString();
     if (next.status !== "cancelled" && store.appts.some((x) => x.id !== id && x.status !== "cancelled" && x.barber_id === next.barber_id && overlaps(x, next))) throw new SlotTakenError();
     // Igual que el trigger de la base: sello al pasar a atendido
-    if (next.status === "done" && a.status !== "done") {
-      const c = store.clients.find((x) => x.id === a.client_id);
-      if (c) c.stamps++;
-    }
+    const c = store.clients.find((x) => x.id === a.client_id);
+    if (c && next.status === "done" && a.status !== "done") c.stamps++;
+    if (c && a.status === "done" && next.status !== "done") c.stamps = Math.max(0, c.stamps - 1);
     Object.assign(a, next);
   },
   async addWaitlist(w) { store.waitlist.push({ ...w, id: randomUUID() }); },
@@ -183,6 +182,22 @@ export const demoRepo: Repo = {
   async getAppointmentById(id) {
     const a = store.appts.find((x) => x.id === id);
     return a ? view(a) : null;
+  },
+  async listUpcomingByPhone(phone) {
+    const c = store.clients.find((x) => x.phone === phone);
+    const now = new Date().toISOString();
+    return c ? store.appts.filter((a) => a.client_id === c.id && a.status === "booked" && a.starts_at > now).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(view) : [];
+  },
+  async deleteAppointment(id) {
+    const a = store.appts.find((x) => x.id === id);
+    if (a?.status === "done") { const c = store.clients.find((x) => x.id === a.client_id); if (c) c.stamps = Math.max(0, c.stamps - 1); }
+    store.appts = store.appts.filter((x) => x.id !== id);
+  },
+  async deleteClient(id) {
+    const c = store.clients.find((x) => x.id === id);
+    store.appts = store.appts.filter((a) => a.client_id !== id);
+    store.waitlist = store.waitlist.filter((w) => w.phone !== c?.phone);
+    store.clients = store.clients.filter((x) => x.id !== id);
   },
   async getException(id) { return store.exceptions.find((e) => e.id === id) ?? null; },
   async logWhatsApp(e) { console.log(`[whatsapp:${e.status}] ${e.template} → ${e.to_phone} ${e.error ?? ""}`); },

@@ -160,3 +160,7 @@ input, select, textarea { border: 1px solid var(--line); background: var(--card)
   .stack td[data-l]::before { content: attr(data-l) ": "; color: var(--mut); }
   .stack td:empty { display: none; }
 }
+details.del > summary { list-style: none; }
+details.del > summary::-webkit-details-marker { display: none; }
+details.del[open] > summary { background: var(--soft); }
+details.del .note { max-width: 280px; font-size: 14px; }

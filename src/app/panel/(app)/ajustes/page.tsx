@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const OK: Record<string, string> = { local: "Datos del local guardados.", servicios: "Servicio guardado.", barberos: "Barbero guardado.", dias: "Día agregado.", fotos: "Fotos subidas." };
 const ERR: Record<string, string> = { clave: "La contraseña del barbero tiene que tener al menos 6 caracteres.", servicio: "Revisá el servicio (duración entre 10 y 240 min).", barbero: "Falta el nombre del barbero.", dia: "Revisá la fecha y el horario." };
-function BarberForm({ b, sort }: { b?: BarberAdmin; sort: number }) {
+function BarberForm({ b, sort, wa }: { b?: BarberAdmin; sort: number; wa: boolean }) {
   return (
     <form className="form" action={saveBarberAction} style={{ maxWidth: "none" }}>
       {b && <input type="hidden" name="id" value={b.id} />}
@@ -26,7 +26,9 @@ function BarberForm({ b, sort }: { b?: BarberAdmin; sort: number }) {
         <label>WhatsApp del barbero<input name="phone" type="tel" inputMode="numeric" defaultValue={b?.phone ?? ""} placeholder="11 5555 5555" /></label>
         <label>{b?.has_access ? "Nueva contraseña (dejar vacío = no cambia)" : "Contraseña para que entre al panel"}<input name="password" type="password" minLength={6} autoComplete="new-password" /></label>
       </div>
-      <label className="ck"><input type="checkbox" name="notify_whatsapp" defaultChecked={b?.notify_whatsapp ?? true} />Avisarle por WhatsApp cuando le reservan, cancelan o reprograman</label>
+      {wa ? (
+        <label className="ck"><input type="checkbox" name="notify_whatsapp" defaultChecked={b?.notify_whatsapp ?? true} />Avisarle por WhatsApp cuando le reservan, cancelan o reprograman</label>
+      ) : (b?.notify_whatsapp ?? true) && <input type="hidden" name="notify_whatsapp" value="on" />}
       {b?.has_access && <label className="ck"><input type="checkbox" name="remove_access" />Quitarle el acceso al panel <span className="pill g" style={{ marginLeft: 6 }}>tiene acceso</span></label>}
       <WeekHours hours={b?.hours ?? []} />
       <button className="btn dark sm">{b ? "Guardar" : "Agregar barbero"}</button>
@@ -66,8 +68,17 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
               <label>Sellos para el premio<input name="stamps_goal" type="number" min={2} max={30} defaultValue={shop.stamps_goal} /></label>
               <label>Premio<input name="prize" defaultValue={shop.prize} /></label>
             </div>
-            <label className="ck"><input type="checkbox" name="remind_24h" defaultChecked={shop.remind_24h} />Recordatorio 24 h antes</label>
-            <label className="ck"><input type="checkbox" name="remind_2h" defaultChecked={shop.remind_2h} />Recordatorio 2 h antes</label>
+            {whatsappReady() ? (
+              <>
+                <label className="ck"><input type="checkbox" name="remind_24h" defaultChecked={shop.remind_24h} />Recordatorio 24 h antes</label>
+                <label className="ck"><input type="checkbox" name="remind_2h" defaultChecked={shop.remind_2h} />Recordatorio 2 h antes</label>
+              </>
+            ) : (
+              <>
+                {shop.remind_24h && <input type="hidden" name="remind_24h" value="on" />}
+                {shop.remind_2h && <input type="hidden" name="remind_2h" value="on" />}
+              </>
+            )}
             <button className="btn dark">Guardar datos del local</button>
           </form>
         </section>
@@ -108,11 +119,10 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
 
         <section className="card" id="barberos">
           <h3>Barberos y horarios</h3>
-          <p className="mut" style={{ fontSize: 14 }}>Días y horario de cada uno, su WhatsApp para los avisos y la contraseña con la que entra a ver su agenda y editar sus horarios.</p>
-          {!whatsappReady() && <p className="note">Los avisos por WhatsApp todavía no están conectados: se activan cuando se carguen las claves de WhatsApp en Cloudflare.</p>}
-          {barbers.map((b) => <div key={b.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}><BarberForm b={b} sort={b.sort} /></div>)}
+          <p className="mut" style={{ fontSize: 14 }}>Días y horario de cada uno, su WhatsApp y la contraseña con la que entra a ver su agenda y editar sus horarios.</p>
+          {barbers.map((b) => <div key={b.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}><BarberForm b={b} sort={b.sort} wa={whatsappReady()} /></div>)}
           <h3 style={{ marginTop: 18 }}>Nuevo barbero</h3>
-          <BarberForm sort={barbers.length + 1} />
+          <BarberForm sort={barbers.length + 1} wa={whatsappReady()} />
         </section>
 
         <section className="card" id="dias">

@@ -5,12 +5,13 @@ import { getRepo, SlotTakenError } from "@/lib/repo";
 import { addDays, fmtDate, isDate, isTime, local, toInstant, todayLocal } from "@/lib/time";
 import type { AppointmentView } from "@/lib/types";
 import { notifyBarber } from "@/lib/notify-barber";
+import { normPhone, phoneCandidates } from "@/lib/phone";
 
 // Estas funciones las llama el navegador, pero corren en el servidor:
 // todo lo que llega se valida acá, nunca se confía en el cliente.
 
 const DAYS_AHEAD = 14;
-const digits = (s: unknown) => String(s ?? "").replace(/\D/g, "");
+const digits = (s: unknown) => normPhone(s);
 const clean = (s: unknown, max = 80) => String(s ?? "").trim().slice(0, max);
 const validPhone = (p: string) => p.length >= 8 && p.length <= 15;
 
@@ -184,11 +185,31 @@ export async function cancelBooking(token: string): Promise<Result<object>> {
   return { ok: true };
 }
 
-/** "Mi turno": con teléfono + código devuelve el link privado del turno. */
-export async function findBooking(phone: string, code: string): Promise<Result<{ token: string }>> {
-  const a = await getRepo().findAppointmentByCode(clean(code, 10));
-  if (!a || a.client_phone !== digits(phone)) return { ok: false, error: "No encontramos un turno con ese teléfono y código." };
-  return { ok: true, token: a.manage_token };
+export type UpcomingBooking = { token: string; date: string; time: string; service: string; barber: string; code: string };
+
+const upcoming = (a: AppointmentView): UpcomingBooking => {
+  const l = local(a.starts_at);
+  return { token: a.manage_token, date: l.date, time: l.time, service: a.service_name, barber: a.barber_name, code: a.code };
+};
+
+/** "Mi turno": con el teléfono devuelve los próximos turnos reservados. */
+export async function findBookings(phone: string): Promise<Result<{ bookings: UpcomingBooking[] }>> {
+  const repo = getRepo();
+  const cands = phoneCandidates(phone);
+  if (!cands.length) return { ok: false, error: "Escribí tu teléfono con código de área." };
+  for (const p of cands) {
+    const list = await repo.listUpcomingByPhone(p);
+    if (list.length) return { ok: true, bookings: list.map(upcoming) };
+  }
+  return { ok: false, error: "No encontramos turnos próximos con ese teléfono." };
+}
+
+/** Turnos guardados en este celular (links de reservas anteriores). */
+export async function getBookingsByTokens(tokens: string[]): Promise<UpcomingBooking[]> {
+  const repo = getRepo();
+  const now = new Date();
+  const found = await Promise.all(tokens.slice(0, 10).map((t) => repo.getAppointmentByToken(String(t))));
+  return found.filter((a): a is AppointmentView => !!a && a.status === "booked" && new Date(a.starts_at) > now).map(upcoming);
 }
 
 export async function joinWaitlist(input: { date: string; barberId: string; serviceId: string; name: string; phone: string }): Promise<Result<object>> {
@@ -202,7 +223,9 @@ export async function joinWaitlist(input: { date: string; barberId: string; serv
 
 export async function getStampCard(phone: string): Promise<Result<{ firstName: string; stamps: number; goal: number; prize: string }>> {
   const repo = getRepo();
-  const [c, shop] = await Promise.all([repo.getClientByPhone(digits(phone)), repo.getShop()]);
+  const shop = await repo.getShop();
+  let c = null;
+  for (const p of phoneCandidates(phone)) if ((c = await repo.getClientByPhone(p))) break;
   if (!c) return { ok: false, error: "Todavía no tenés visitas registradas con ese teléfono." };
   return { ok: true, firstName: c.name.split(" ")[0], stamps: c.stamps, goal: shop.stamps_goal, prize: shop.prize };
 }

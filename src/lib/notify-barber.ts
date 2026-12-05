@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { getRepo } from "./repo";
 import { fmtDate, local } from "./time";
-import { sendTemplate } from "./whatsapp";
+import { sendTemplate, whatsappReady } from "./whatsapp";
 
 // Avisos por WhatsApp al barbero cuando le reservan, cancelan o reprograman un turno.
 // Plantillas que hay que crear y aprobar en WhatsApp Manager (categoría "Utilidad", idioma Español (ARG)):
@@ -47,5 +47,6 @@ async function run(ev: Event) {
 }
 
 export function notifyBarber(ev: Event) {
+  if (!whatsappReady()) return; // apagado hasta que se carguen las claves de WhatsApp
   after(() => run(ev).catch((e) => console.error("[aviso barbero]", e)));
 }

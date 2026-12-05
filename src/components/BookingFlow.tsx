@@ -8,6 +8,7 @@ import {
 import type { Service, Shop } from "@/lib/types";
 import { DOW, MONTHS, fmtDate, money } from "@/lib/time";
 import { calendarUrl } from "@/lib/links";
+import { rememberBooking } from "./FindBooking";
 
 type Props = {
   shop: Shop;
@@ -15,11 +16,13 @@ type Props = {
   barbers: { id: string; name: string; days: number[] }[];
   /** Si viene, el flujo reprograma ese turno en vez de crear uno nuevo. */
   reschedule?: { token: string; code: string; serviceId: string; barberId: string };
+  /** Recordatorios automáticos activos (cuando se conecte WhatsApp). Si no, no se prometen. */
+  remindersOn: boolean;
 };
 
 const d = (s: string) => new Date(`${s}T12:00:00Z`);
 
-export function BookingFlow({ shop, services, barbers, reschedule }: Props) {
+export function BookingFlow({ shop, services, barbers, reschedule, remindersOn }: Props) {
   const [svc, setSvc] = useState<string | null>(reschedule?.serviceId ?? null);
   const [barber, setBarber] = useState(reschedule?.barberId ?? "any");
   const [days, setDays] = useState<DayInfo[]>([]);
@@ -63,7 +66,7 @@ export function BookingFlow({ shop, services, barbers, reschedule }: Props) {
             remind: f.get("remind") === "email" ? "email" : "whatsapp",
             website: String(f.get("website") || ""),
           });
-      if (r.ok) { setDone(r.booking); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (r.ok) { rememberBooking(r.booking.token); setDone(r.booking); window.scrollTo({ top: 0, behavior: "smooth" }); }
       else { setError(r.error); setTime(null); setTimes(await getSlots(svc, barber, date, reschedule?.token)); }
     });
   }
@@ -77,7 +80,7 @@ export function BookingFlow({ shop, services, barbers, reschedule }: Props) {
   }
 
   if (done) {
-    const reminders = [shop.remind_24h && "24 h", shop.remind_2h && "2 h"].filter(Boolean).join(" y ");
+    const reminders = remindersOn ? [shop.remind_24h && "24 h", shop.remind_2h && "2 h"].filter(Boolean).join(" y ") : "";
     return (
       <div>
         <p className="ok">{reschedule ? "Turno reprogramado" : "Turno confirmado"}</p>
@@ -87,7 +90,7 @@ export function BookingFlow({ shop, services, barbers, reschedule }: Props) {
           <small>Código <b>{done.code}</b> · {money(done.price)}</small>
         </div>
         {reminders && <p className="mut">Te vamos a recordar el turno {reminders} antes.</p>}
-        <p className="mut" style={{ fontSize: 14 }}>Guardá este link para reprogramar o cancelar: <a href={`/turno/${done.token}`}>ver mi turno</a>.</p>
+        <p className="mut" style={{ fontSize: 14 }}>Para ver, reprogramar o cancelar tu turno entrá a <a href="/mi-turno">Mi turno</a> con tu teléfono.</p>
         <div className="btns">
           <a className="btn dark" href={calendarUrl(done, shop)} target="_blank" rel="noopener">Agregar a Google Calendar</a>
           <a className="btn alt" href={`/turno/${done.token}`}>Reprogramar o cancelar</a>
@@ -183,9 +186,11 @@ export function BookingFlow({ shop, services, barbers, reschedule }: Props) {
                   <label>Email (opcional)<input name="email" type="email" autoComplete="email" /></label>
                   <label>Cumpleaños (opcional)<input name="birthday" type="date" /></label>
                 </div>
-                <label>Recordatorio por
-                  <select name="remind"><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select>
-                </label>
+                {remindersOn && (
+                  <label>Recordatorio por
+                    <select name="remind"><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select>
+                  </label>
+                )}
                 <label className="hp" aria-hidden="true">Sitio web<input name="website" tabIndex={-1} autoComplete="off" /></label>
               </>
             )}

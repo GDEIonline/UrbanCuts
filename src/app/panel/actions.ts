@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { login, logout, requireAdmin, requireStaff, type Session } from "@/lib/auth";
 import { getRepo, SlotTakenError } from "@/lib/repo";
 import { hashPassword } from "@/lib/password";
+import { normPhone } from "@/lib/phone";
 import { notifyBarber } from "@/lib/notify-barber";
 import { fmtDate, isDate, isTime, local, toInstant, todayLocal } from "@/lib/time";
 import type { AppointmentStatus, WeeklyHours } from "@/lib/types";
@@ -15,7 +16,7 @@ import type { AppointmentStatus, WeeklyHours } from "@/lib/types";
 
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").trim().slice(0, max);
 const int = (f: FormData, k: string) => Math.max(0, Math.round(Number(f.get(k)) || 0));
-const digits = (s: string) => s.replace(/\D/g, "");
+const digits = (s: string) => normPhone(s);
 const refresh = () => revalidatePath("/", "layout");
 const canTouch = (s: Session, barberId: string) => s.role === "admin" || s.barberId === barberId;
 
@@ -51,6 +52,33 @@ export async function setStatusAction(f: FormData) {
     if (s.role === "admin") notifyBarber({ kind: "cancel", appointmentId: a.id });
   }
   refresh();
+}
+
+/** Vuelve un turno a "reservado" (por si se tocó Atendido, No vino o Cancelar por error). */
+export async function undoStatusAction(f: FormData) {
+  const s = await requireStaff();
+  const repo = getRepo();
+  const a = await repo.getAppointmentById(str(f, "id"));
+  if (!a || a.status === "booked" || !canTouch(s, a.barber_id)) return;
+  try {
+    await repo.updateAppointment(a.id, { status: "booked" });
+  } catch (e) {
+    // Un turno cancelado no se puede reactivar si otro cliente ya tomó ese horario.
+    if (e instanceof SlotTakenError) redirect(`/panel?d=${local(a.starts_at).date}&e=ocupado`);
+    throw e;
+  }
+  refresh();
+}
+
+/** Borra el turno para siempre (sale de la agenda, de la caja y descuenta el sello si estaba atendido). */
+export async function deleteAppointmentAction(f: FormData) {
+  await requireAdmin();
+  const repo = getRepo();
+  const a = await repo.getAppointmentById(str(f, "id"));
+  if (!a) return;
+  await repo.deleteAppointment(a.id);
+  refresh();
+  redirect(`/panel?d=${local(a.starts_at).date}&ok=borrado`);
 }
 
 export async function manualBookingAction(f: FormData) {
@@ -101,6 +129,14 @@ export async function redeemAction(f: FormData) {
   const c = clients.find((x) => x.id === str(f, "id"));
   if (c && c.stamps >= shop.stamps_goal) await repo.setClientStamps(c.id, c.stamps - shop.stamps_goal);
   refresh();
+}
+
+/** Borra el cliente con todos sus turnos (para clientes de prueba o duplicados). */
+export async function deleteClientAction(f: FormData) {
+  await requireAdmin();
+  await getRepo().deleteClient(str(f, "id"));
+  refresh();
+  redirect("/panel/clientes?ok=borrado");
 }
 
 // ---------- Caja ----------

@@ -4,12 +4,12 @@ import { getRepo } from "@/lib/repo";
 import { hoursFor } from "@/lib/availability";
 import { DOW_LONG, addDays, fmtDate, isDate, local, money, toInstant, todayLocal, weekday } from "@/lib/time";
 import { waLink } from "@/lib/links";
-import { manualBookingAction, markReadAction, setStatusAction, waitlistNotifiedAction } from "../actions";
+import { deleteAppointmentAction, manualBookingAction, markReadAction, setStatusAction, undoStatusAction, waitlistNotifiedAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 const LABEL = { booked: "reservado", done: "atendido", no_show: "no vino", cancelled: "cancelado" } as const;
-const ERR: Record<string, string> = { ocupado: "Ese horario ya está ocupado para ese barbero.", datos: "Revisá los datos del turno." };
+const ERR: Record<string, string> = { ocupado: "Ese horario ya está ocupado para ese barbero (otro cliente lo tomó).", datos: "Revisá los datos del turno." };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<{ d?: string; e?: string; ok?: string }> }) {
   const session = await requireStaff();
@@ -43,7 +43,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           <small>{active.length} turnos · {money(expected)}</small>
         </div>
         {sp.e && <p className="err">{ERR[sp.e] ?? "No se pudo guardar."}</p>}
-        {sp.ok && <p className="ok">Turno cargado.</p>}
+        {sp.ok && <p className="ok">{sp.ok === "borrado" ? "Turno borrado." : "Turno cargado."}</p>}
 
         <div className="cols">
           {barbers.map((b) => {
@@ -64,6 +64,20 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                       {a.deposit_status === "paid" && <span className="pill g">seña</span>}
                       <a className="pill" href={waLink(a.client_phone)} target="_blank" rel="noopener">WhatsApp</a>
                     </div>
+                    {a.status !== "booked" && (
+                      <div className="btns" style={{ marginTop: 8, alignItems: "center" }}>
+                        <form action={undoStatusAction}><input type="hidden" name="id" value={a.id} /><button className="btn alt sm">Deshacer</button></form>
+                        {!mine && (
+                          <details className="del">
+                            <summary className="btn alt sm">Borrar</summary>
+                            <div className="note" style={{ marginTop: 6 }}>
+                              Se borra el turno para siempre: sale de la agenda y de la caja{a.status === "done" ? " y se descuenta el sello" : ""}.
+                              <form action={deleteAppointmentAction} style={{ marginTop: 6 }}><input type="hidden" name="id" value={a.id} /><button className="btn sm">Sí, borrar turno</button></form>
+                            </div>
+                          </details>
+                        )}
+                      </div>
+                    )}
                     {a.status === "booked" && (
                       <div className="btns" style={{ marginTop: 8 }}>
                         <form action={setStatusAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="client" value={a.client_id} /><input type="hidden" name="status" value="done" /><button className="btn sm">Atendido</button></form>

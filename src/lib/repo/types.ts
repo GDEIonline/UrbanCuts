@@ -68,6 +68,11 @@ export interface Repo {
   getBarberPrivate(id: string): Promise<{ id: string; name: string; active: boolean; phone: string | null; notify_whatsapp: boolean; access_hash: string | null } | null>;
   setBarberAccess(id: string, hash: string | null): Promise<void>;
   getAppointmentById(id: string): Promise<AppointmentView | null>;
+  /** Próximos turnos reservados de un cliente (para "Mi turno"). */
+  listUpcomingByPhone(phone: string): Promise<AppointmentView[]>;
+  deleteAppointment(id: string): Promise<void>;
+  /** Borra el cliente con sus turnos y su lista de espera. */
+  deleteClient(id: string): Promise<void>;
   getException(id: string): Promise<ExceptionAdmin | null>;
   logWhatsApp(e: { to_phone: string; template: string; status: "sent" | "error" | "skipped"; error?: string | null }): Promise<void>;
   setBarberHours(barberId: string, hours: WeeklyHours[]): Promise<void>;

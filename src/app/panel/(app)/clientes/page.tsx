@@ -2,16 +2,17 @@ import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/repo";
 import { MONTHS, fmtDate, local, todayLocal } from "@/lib/time";
 import { waLink } from "@/lib/links";
-import { redeemAction } from "../../actions";
+import { deleteClientAction, redeemAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
 const INACTIVE_DAYS = 45;
 const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
 
-export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; ok?: string }> }) {
   await requireAdmin();
-  const q = ((await searchParams).q ?? "").trim().toLowerCase();
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().toLowerCase();
   const repo = getRepo();
   const [all, shop] = await Promise.all([repo.listClients(), repo.getShop()]);
   const month = todayLocal().slice(5, 7);
@@ -22,6 +23,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      {sp.ok === "borrado" && <p className="ok">Cliente borrado junto con sus turnos.</p>}
       <div className="kpis">
         <div className="card kpi"><small>Clientes</small><b>{all.length}</b></div>
         <div className="card kpi"><small>Cumplen este mes</small><b>{bdays.length}</b><small>{bdays.map((c) => `${c.name.split(" ")[0]} (${c.birthday!.slice(8)})`).join(", ")}</small></div>
@@ -56,6 +58,13 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
                         {c.stamps >= shop.stamps_goal && (
                           <form action={redeemAction}><input type="hidden" name="id" value={c.id} /><button className="btn sm">Canjear premio</button></form>
                         )}
+                        <details className="del">
+                          <summary className="btn alt sm">Borrar</summary>
+                          <div className="note" style={{ marginTop: 6 }}>
+                            Se borra {c.name} con {c.visits + (c.next_visit ? 1 : 0) > 0 ? "todos sus turnos (también salen de la caja)" : "sus datos"}. No se puede deshacer.
+                            <form action={deleteClientAction} style={{ marginTop: 6 }}><input type="hidden" name="id" value={c.id} /><button className="btn sm">Sí, borrar cliente</button></form>
+                          </div>
+                        </details>
                       </div>
                     </td>
                   </tr>

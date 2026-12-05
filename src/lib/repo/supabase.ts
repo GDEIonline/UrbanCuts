@@ -168,6 +168,18 @@ export function supabaseRepo(url: string, key: string): Repo {
       const r = must(await db.from("appointments").select(VIEW).eq("id", id).maybeSingle());
       return r ? view(r as Row) : null;
     },
+    async listUpcomingByPhone(phone) {
+      const c = must(await db.from("clients").select("id").eq("phone", phone).maybeSingle()) as Row | null;
+      if (!c) return [];
+      const rows = must(await db.from("appointments").select(VIEW).eq("client_id", c.id).eq("status", "booked").gt("starts_at", new Date().toISOString()).order("starts_at").limit(10)) as Row[];
+      return rows.map(view);
+    },
+    async deleteAppointment(id) {
+      must(await db.from("appointments").delete().eq("id", id));
+    },
+    async deleteClient(id) {
+      must(await db.rpc("delete_client", { p_id: id }));
+    },
     async getException(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
       const r = must(await db.from("barber_exceptions").select("id,barber_id,date,kind,start_time,end_time").eq("id", id).maybeSingle()) as Row | null;

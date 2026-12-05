@@ -3,6 +3,7 @@ import { getRepo } from "@/lib/repo";
 import { local } from "@/lib/time";
 import { mapsEmbed, mapsUrl } from "@/lib/links";
 import { money } from "@/lib/time";
+import { whatsappReady } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       <section className="band">
         <div className="wrap">
           <h1>{reschedule ? "Reprogramá tu turno" : "Reservá tu corte"}</h1>
-          <p className="lead">Turnos las 24 horas. Elegí servicio, barbero y horario; te recordamos por WhatsApp o email.</p>
+          <p className="lead">Turnos las 24 horas. Elegí servicio, barbero y horario{whatsappReady() ? "; te recordamos por WhatsApp" : ""}.</p>
           <div className="grid2">
             <div className="card">
               <BookingFlow
@@ -40,6 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
                 services={services}
                 barbers={barbers.map((b) => ({ id: b.id, name: b.name, days: [...new Set(b.hours.map((h) => h.weekday))].sort() }))}
                 reschedule={reschedule}
+                remindersOn={whatsappReady()}
               />
             </div>
             <aside className="card info">

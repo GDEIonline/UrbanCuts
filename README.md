@@ -21,6 +21,7 @@ Supabase → SQL Editor → pegar y correr, en orden:
 1. `supabase/schema.sql`
 2. `supabase/002_panel.sql`
 3. `supabase/003_barberos.sql`
+4. `supabase/004_deshacer_y_borrar.sql`
 
 ## Panel del negocio
 Cada barbero puede tener su propia contraseña (la asigna el dueño en Ajustes): ve su agenda, marca Atendido y edita sus horarios y días libres.

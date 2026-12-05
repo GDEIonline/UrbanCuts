@@ -8,7 +8,7 @@ export default function MiTurno() {
     <section className="band">
       <div className="wrap" style={{ maxWidth: 720 }}>
         <h1>Mi turno</h1>
-        <p className="lead">Ingresá tu teléfono y el código que recibiste al reservar para reprogramar o cancelar.</p>
+        <p className="lead">Ingresá el teléfono con el que reservaste para ver tus turnos y reprogramarlos o cancelarlos.</p>
         <FindBooking />
       </div>
     </section>
