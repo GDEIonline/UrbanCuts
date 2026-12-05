@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { getRepo } from "@/lib/repo";
 import { hoursFor } from "@/lib/availability";
 import { DOW_LONG, addDays, fmtDate, isDate, local, money, toInstant, todayLocal, weekday } from "@/lib/time";
 import { waLink } from "@/lib/links";
-import { deleteAppointmentAction, manualBookingAction, markReadAction, setStatusAction, undoStatusAction, waitlistNotifiedAction } from "../actions";
+import { deleteAppointmentAction, manualBookingAction, setStatusAction, undoStatusAction, waitlistNotifiedAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
   ]);
   const barbers = mine ? allBarbers.filter((b) => b.id === mine) : allBarbers;
   const appts = mine ? allAppts.filter((a) => a.barber_id === mine) : allAppts;
+  const unread = notifs.filter((n) => !n.read).length;
+  // Al abrir la agenda, los avisos quedan vistos (se resaltan sólo esta vez).
+  if (!mine && unread) after(() => repo.markNotificationsRead().catch(() => {}));
   const wl = mine ? waitlist.filter((w) => !w.barber_id || w.barber_id === mine) : waitlist;
   const active = appts.filter((a) => a.status !== "cancelled");
   const expected = active.reduce((s, a) => s + a.price, 0);
@@ -42,6 +46,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           <b>{DOW_LONG[weekday(day)]} {fmtDate(day).split(" ").slice(1).join(" ")}</b>
           <small>{active.length} turnos · {money(expected)}</small>
         </div>
+        {unread > 0 && <p className="note"><a href="#avisos">{unread === 1 ? "1 aviso nuevo" : `${unread} avisos nuevos`}</a> (reservas, cancelaciones o cambios).</p>}
         {sp.e && <p className="err">{ERR[sp.e] ?? "No se pudo guardar."}</p>}
         {sp.ok && <p className="ok">{sp.ok === "borrado" ? "Turno borrado." : "Turno cargado."}</p>}
 
@@ -124,8 +129,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           )) : <small>Nadie en espera.</small>}
         </div>
 
-        {!mine && <div className="card">
-          <div className="colh"><h3>Avisos</h3>{notifs.some((n) => !n.read) && <form action={markReadAction}><button className="btn alt sm">Marcar leídos</button></form>}</div>
+        {!mine && <div className="card" id="avisos">
+          <div className="colh"><h3>Avisos</h3>{unread > 0 && <span className="pill r">{unread} nuevos</span>}</div>
           {notifs.length ? (
             <ul className="feed">
               {notifs.map((n) => {

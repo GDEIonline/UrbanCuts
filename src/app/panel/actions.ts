@@ -115,12 +115,6 @@ export async function waitlistNotifiedAction(f: FormData) {
   refresh();
 }
 
-export async function markReadAction() {
-  await requireAdmin();
-  await getRepo().markNotificationsRead();
-  refresh();
-}
-
 // ---------- Clientes ----------
 export async function redeemAction(f: FormData) {
   await requireAdmin();
