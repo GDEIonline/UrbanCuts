@@ -4,6 +4,7 @@ import { freeSlots } from "@/lib/availability";
 import { getRepo, SlotTakenError } from "@/lib/repo";
 import { addDays, fmtDate, isDate, isTime, local, toInstant, todayLocal } from "@/lib/time";
 import type { AppointmentView } from "@/lib/types";
+import { notifyBarber } from "@/lib/notify-barber";
 
 // Estas funciones las llama el navegador, pero corren en el servidor:
 // todo lo que llega se valida acá, nunca se confía en el cliente.
@@ -128,6 +129,7 @@ export async function createBooking(input: BookingInput): Promise<Result<{ booki
     });
     const v = (await ctx.repo.getAppointmentByToken(a.manage_token))!;
     await ctx.repo.addNotification("booking", `Reserva nueva: ${name} · ${fmtDate(input.date)} ${input.time} · ${svc.name} con ${v.barber_name}`);
+    notifyBarber({ kind: "booking", appointmentId: a.id });
     return { ok: true, booking: summary(v) };
   } catch (e) {
     if (e instanceof SlotTakenError) return { ok: false, error: "Ese horario se acaba de ocupar. Elegí otro." };
@@ -160,6 +162,7 @@ export async function rescheduleBooking(token: string, input: { serviceId: strin
   }
   await repo.addNotification("reschedule", `Reprogramación: ${a.client_name} pasó de ${fmtDate(before.date)} ${before.time} a ${fmtDate(input.date)} ${input.time}`);
   await offerToWaitlist(before.date, a.barber_id, before.time);
+  notifyBarber({ kind: "reschedule", appointmentId: a.id, before: { ...before, barberId: a.barber_id } });
   return { ok: true, booking: summary((await repo.getAppointmentByToken(token))!) };
 }
 
@@ -177,6 +180,7 @@ export async function cancelBooking(token: string): Promise<Result<object>> {
   const l = local(a.starts_at);
   await repo.addNotification("cancel", `Cancelación: ${a.client_name} · ${fmtDate(l.date)} ${l.time} con ${a.barber_name}`);
   await offerToWaitlist(l.date, a.barber_id, l.time);
+  notifyBarber({ kind: "cancel", appointmentId: a.id });
   return { ok: true };
 }
 

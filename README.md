@@ -20,8 +20,12 @@ Sin claves arranca en **modo demo** (datos en memoria). Para usar la base real, 
 Supabase → SQL Editor → pegar y correr, en orden:
 1. `supabase/schema.sql`
 2. `supabase/002_panel.sql`
+3. `supabase/003_barberos.sql`
 
 ## Panel del negocio
+Cada barbero puede tener su propia contraseña (la asigna el dueño en Ajustes): ve su agenda, marca Atendido y edita sus horarios y días libres.
+Avisos por WhatsApp al barbero: ver `docs/whatsapp.md`.
+
 `/panel` — entra con la contraseña del secret `ADMIN_PASSWORD` (en Cloudflare). En modo demo la contraseña es `demo`.
 Agenda por barbero, Atendido / No vino / Cancelar, turnos a mano, lista de espera, avisos, clientes, caja y ajustes (local, servicios, barberos y horarios, días libres, fotos).
 

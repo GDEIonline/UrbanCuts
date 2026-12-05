@@ -1,18 +1,18 @@
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/repo";
-import { DOW_LONG, fmtDate, money, todayLocal } from "@/lib/time";
+import { money, todayLocal } from "@/lib/time";
+import { ExceptionsBox, WeekHours } from "@/components/ScheduleParts";
+import { whatsappReady } from "@/lib/whatsapp";
 import type { BarberAdmin } from "@/lib/repo/types";
 import {
-  addExceptionAction, deleteExceptionAction, deletePhotoAction, saveBarberAction,
+  deletePhotoAction, saveBarberAction,
   saveServiceAction, saveShopAction, uploadPhotosAction,
 } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
 const OK: Record<string, string> = { local: "Datos del local guardados.", servicios: "Servicio guardado.", barberos: "Barbero guardado.", dias: "Día agregado.", fotos: "Fotos subidas." };
-const ERR: Record<string, string> = { servicio: "Revisá el servicio (duración entre 10 y 240 min).", barbero: "Falta el nombre del barbero.", dia: "Revisá la fecha y el horario." };
-const WEEK = [1, 2, 3, 4, 5, 6, 0];
-
+const ERR: Record<string, string> = { clave: "La contraseña del barbero tiene que tener al menos 6 caracteres.", servicio: "Revisá el servicio (duración entre 10 y 240 min).", barbero: "Falta el nombre del barbero.", dia: "Revisá la fecha y el horario." };
 function BarberForm({ b, sort }: { b?: BarberAdmin; sort: number }) {
   return (
     <form className="form" action={saveBarberAction} style={{ maxWidth: "none" }}>
@@ -22,35 +22,30 @@ function BarberForm({ b, sort }: { b?: BarberAdmin; sort: number }) {
         <label>Orden<input name="sort" type="number" defaultValue={b?.sort ?? sort} min={0} /></label>
       </div>
       <label className="ck"><input type="checkbox" name="active" defaultChecked={b?.active ?? true} />Activo (aparece en la página de reservas)</label>
-      <div className="week">
-        {WEEK.map((d) => {
-          const h = b?.hours.find((x) => x.weekday === d);
-          return (
-            <div key={d} style={{ display: "contents" }}>
-              <label className="ck"><input type="checkbox" name={`on_${d}`} defaultChecked={!!h} />{DOW_LONG[d].slice(0, 3)}</label>
-              <input type="time" name={`start_${d}`} defaultValue={h?.start ?? "10:00"} aria-label={`${DOW_LONG[d]} entra`} />
-              <input type="time" name={`end_${d}`} defaultValue={h?.end ?? "20:00"} aria-label={`${DOW_LONG[d]} sale`} />
-            </div>
-          );
-        })}
+      <div className="row">
+        <label>WhatsApp del barbero<input name="phone" type="tel" inputMode="numeric" defaultValue={b?.phone ?? ""} placeholder="11 5555 5555" /></label>
+        <label>{b?.has_access ? "Nueva contraseña (dejar vacío = no cambia)" : "Contraseña para que entre al panel"}<input name="password" type="password" minLength={6} autoComplete="new-password" /></label>
       </div>
+      <label className="ck"><input type="checkbox" name="notify_whatsapp" defaultChecked={b?.notify_whatsapp ?? true} />Avisarle por WhatsApp cuando le reservan, cancelan o reprograman</label>
+      {b?.has_access && <label className="ck"><input type="checkbox" name="remove_access" />Quitarle el acceso al panel <span className="pill g" style={{ marginLeft: 6 }}>tiene acceso</span></label>}
+      <WeekHours hours={b?.hours ?? []} />
       <button className="btn dark sm">{b ? "Guardar" : "Agregar barbero"}</button>
     </form>
   );
 }
 
-export default async function Ajustes({ searchParams }: { searchParams: Promise<{ ok?: string; e?: string }> }) {
+export default async function Ajustes({ searchParams }: { searchParams: Promise<{ ok?: string; e?: string; conflictos?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const repo = getRepo();
   const [shop, services, barbers, exceptions, photos] = await Promise.all([
     repo.getShop(), repo.listAllServices(), repo.listAllBarbers(), repo.listExceptionsAdmin(todayLocal()), repo.listGallery(),
   ]);
-  const bname = (id: string) => barbers.find((b) => b.id === id)?.name ?? "—";
 
   return (
     <>
       {sp.ok && <p className="ok">{OK[sp.ok] ?? "Guardado."}</p>}
+      {sp.conflictos && <p className="err">Ojo: hay {sp.conflictos} turno(s) reservado(s) ese día fuera del horario nuevo. Revisalos en la agenda.</p>}
       {sp.e && <p className="err">{ERR[sp.e] ?? "No se pudo guardar."}</p>}
       <div className="cols wide" style={{ alignItems: "start" }}>
         <section className="card" id="local">
@@ -113,7 +108,8 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
 
         <section className="card" id="barberos">
           <h3>Barberos y horarios</h3>
-          <p className="mut" style={{ fontSize: 14 }}>Marcá los días que trabaja cada uno y su horario de entrada y salida.</p>
+          <p className="mut" style={{ fontSize: 14 }}>Días y horario de cada uno, su WhatsApp para los avisos y la contraseña con la que entra a ver su agenda y editar sus horarios.</p>
+          {!whatsappReady() && <p className="note">Los avisos por WhatsApp todavía no están conectados: se activan cuando se carguen las claves de WhatsApp en Cloudflare.</p>}
           {barbers.map((b) => <div key={b.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}><BarberForm b={b} sort={b.sort} /></div>)}
           <h3 style={{ marginTop: 18 }}>Nuevo barbero</h3>
           <BarberForm sort={barbers.length + 1} />
@@ -121,28 +117,7 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
 
         <section className="card" id="dias">
           <h3>Días libres y horarios especiales</h3>
-          <form className="form" action={addExceptionAction}>
-            <div className="row">
-              <label>Barbero<select name="barber">{barbers.filter((b) => b.active).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-              <label>Fecha<input name="date" type="date" min={todayLocal()} required /></label>
-            </div>
-            <label>Tipo<select name="kind"><option value="off">Día libre</option><option value="hours">Horario especial</option></select></label>
-            <div className="row">
-              <label>Desde (horario especial)<input name="start" type="time" defaultValue="10:00" /></label>
-              <label>Hasta<input name="end" type="time" defaultValue="18:00" /></label>
-            </div>
-            <button className="btn dark sm">Agregar</button>
-          </form>
-          {exceptions.length > 0 && (
-            <table className="tbl" style={{ marginTop: 12 }}><tbody>
-              {exceptions.map((x) => (
-                <tr key={x.id}>
-                  <td>{bname(x.barber_id)}<br /><small>{fmtDate(x.date)} · {x.kind === "off" ? "día libre" : `${x.start}–${x.end}`}</small></td>
-                  <td style={{ width: 1 }}><form action={deleteExceptionAction}><input type="hidden" name="id" value={x.id} /><button className="btn alt sm" aria-label="Borrar">×</button></form></td>
-                </tr>
-              ))}
-            </tbody></table>
-          )}
+          <ExceptionsBox exceptions={exceptions} barbers={barbers} />
         </section>
 
         <section className="card" id="fotos">

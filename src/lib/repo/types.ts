@@ -63,7 +63,13 @@ export interface Repo {
   listAllServices(): Promise<ServiceAdmin[]>;
   saveService(s: Partial<ServiceAdmin> & { name: string; minutes: number; price: number }): Promise<void>;
   listAllBarbers(): Promise<BarberAdmin[]>;
-  saveBarber(b: { id?: string; name: string; active: boolean; sort: number }): Promise<string>;
+  saveBarber(b: { id?: string; name: string; active: boolean; sort: number; phone: string | null; notify_whatsapp: boolean }): Promise<string>;
+  /** Datos sensibles del barbero: sólo para el login y el envío de avisos. */
+  getBarberPrivate(id: string): Promise<{ id: string; name: string; active: boolean; phone: string | null; notify_whatsapp: boolean; access_hash: string | null } | null>;
+  setBarberAccess(id: string, hash: string | null): Promise<void>;
+  getAppointmentById(id: string): Promise<AppointmentView | null>;
+  getException(id: string): Promise<ExceptionAdmin | null>;
+  logWhatsApp(e: { to_phone: string; template: string; status: "sent" | "error" | "skipped"; error?: string | null }): Promise<void>;
   setBarberHours(barberId: string, hours: WeeklyHours[]): Promise<void>;
   listExceptionsAdmin(from: string): Promise<ExceptionAdmin[]>;
   addException(e: Omit<ExceptionAdmin, "id">): Promise<void>;
@@ -76,5 +82,5 @@ export type Notification = { id: string; kind: string; text: string; read: boole
 export type ClientStats = Client & { visits: number; last_visit: string | null; next_visit: string | null; created_at: string };
 export type Expense = { id: string; date: string; description: string; amount: number };
 export type ServiceAdmin = Service & { active: boolean; sort: number };
-export type BarberAdmin = Barber & { active: boolean; sort: number };
+export type BarberAdmin = Barber & { active: boolean; sort: number; phone: string | null; notify_whatsapp: boolean; has_access: boolean };
 export type ExceptionAdmin = Exception & { id: string };

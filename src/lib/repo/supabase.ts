@@ -144,9 +144,10 @@ export function supabaseRepo(url: string, key: string): Repo {
       else must(await db.from("services").insert(rest));
     },
     async listAllBarbers() {
-      const rows = must(await db.from("barbers").select("id,name,active,sort,barber_hours(weekday,start_time,end_time)").order("sort")) as Row[];
+      const rows = must(await db.from("barbers").select("id,name,active,sort,phone,notify_whatsapp,access_hash,barber_hours(weekday,start_time,end_time)").order("sort")) as Row[];
       return rows.map((r) => ({
         id: String(r.id), name: String(r.name), active: Boolean(r.active), sort: Number(r.sort),
+        phone: (r.phone as string | null) ?? null, notify_whatsapp: r.notify_whatsapp !== false, has_access: Boolean(r.access_hash),
         hours: ((r.barber_hours as Row[]) ?? []).map((h) => ({ weekday: Number(h.weekday), start: hhmm(String(h.start_time))!, end: hhmm(String(h.end_time))! })),
       }));
     },
@@ -154,6 +155,26 @@ export function supabaseRepo(url: string, key: string): Repo {
       const { id, ...rest } = b;
       if (id) { must(await db.from("barbers").update(rest).eq("id", id)); return id; }
       return String((must(await db.from("barbers").insert(rest).select("id").single()) as Row).id);
+    },
+    async getBarberPrivate(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      return must(await db.from("barbers").select("id,name,active,phone,notify_whatsapp,access_hash").eq("id", id).maybeSingle());
+    },
+    async setBarberAccess(id, hash) {
+      must(await db.from("barbers").update({ access_hash: hash }).eq("id", id));
+    },
+    async getAppointmentById(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const r = must(await db.from("appointments").select(VIEW).eq("id", id).maybeSingle());
+      return r ? view(r as Row) : null;
+    },
+    async getException(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const r = must(await db.from("barber_exceptions").select("id,barber_id,date,kind,start_time,end_time").eq("id", id).maybeSingle()) as Row | null;
+      return r ? { id: String(r.id), barber_id: String(r.barber_id), date: String(r.date), kind: r.kind as "off" | "hours", start: hhmm(r.start_time as string | null), end: hhmm(r.end_time as string | null) } : null;
+    },
+    async logWhatsApp(e) {
+      await db.from("whatsapp_log").insert({ ...e, error: e.error ?? null });
     },
     async setBarberHours(barberId, hours) {
       must(await db.from("barber_hours").delete().eq("barber_id", barberId));

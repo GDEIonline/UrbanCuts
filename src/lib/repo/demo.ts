@@ -9,7 +9,7 @@ import { SlotTakenError, type BarberAdmin, type ExceptionAdmin, type Expense, ty
 type Store = {
   shop: Shop;
   services: ServiceAdmin[];
-  barbers: BarberAdmin[];
+  barbers: (BarberAdmin & { access_hash: string | null })[];
   exceptions: ExceptionAdmin[];
   clients: (Client & { created_at: string })[];
   appts: Appointment[];
@@ -33,7 +33,7 @@ function seed(): Store {
       { id: "s4", name: "Corte niño", minutes: 30, price: 10000, active: true, sort: 4 },
     ],
     barbers: ["Barbero 1", "Barbero 2"].map((name, i) => ({
-      id: "b" + (i + 1), name, active: true, sort: i + 1,
+      id: "b" + (i + 1), name, active: true, sort: i + 1, phone: null, notify_whatsapp: true, has_access: false, access_hash: null,
       hours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "10:00", end: "20:00" })),
     })),
     exceptions: [], clients: [], appts: [], waitlist: [], notifs: [], expenses: [], photos: [],
@@ -73,7 +73,7 @@ export const demoRepo: Repo = {
   mode: "demo",
   async getShop() { return store.shop; },
   async getServices() { return store.services.filter((s) => s.active).sort((a, b) => a.sort - b.sort); },
-  async getBarbers() { return store.barbers.filter((b) => b.active).sort((a, b) => a.sort - b.sort); },
+  async getBarbers() { return store.barbers.filter((b) => b.active).sort((a, b) => a.sort - b.sort).map(({ id, name, hours }) => ({ id, name, hours })); },
   async getExceptions(from, to) { return store.exceptions.filter((e) => e.date >= from && e.date <= to); },
   async getBusy(fromISO, toISO) {
     return store.appts.filter((a) => a.status !== "cancelled" && overlaps(a, { starts_at: fromISO, ends_at: toISO }));
@@ -162,14 +162,30 @@ export const demoRepo: Repo = {
     if (x) Object.assign(x, s);
     else store.services.push({ active: true, sort: store.services.length + 1, ...s, id: randomUUID() });
   },
-  async listAllBarbers() { return [...store.barbers].sort((a, b) => a.sort - b.sort); },
+  async listAllBarbers() {
+    return [...store.barbers].sort((a, b) => a.sort - b.sort).map(({ access_hash, ...b }) => ({ ...b, has_access: !!access_hash }));
+  },
   async saveBarber(b) {
     const x = b.id && store.barbers.find((y) => y.id === b.id);
     if (x) { Object.assign(x, b); return x.id; }
     const id = randomUUID();
-    store.barbers.push({ ...b, id, hours: [] });
+    store.barbers.push({ ...b, id, hours: [], has_access: false, access_hash: null });
     return id;
   },
+  async getBarberPrivate(id) {
+    const b = store.barbers.find((x) => x.id === id);
+    return b ? { id: b.id, name: b.name, active: b.active, phone: b.phone, notify_whatsapp: b.notify_whatsapp, access_hash: b.access_hash } : null;
+  },
+  async setBarberAccess(id, hash) {
+    const b = store.barbers.find((x) => x.id === id);
+    if (b) b.access_hash = hash;
+  },
+  async getAppointmentById(id) {
+    const a = store.appts.find((x) => x.id === id);
+    return a ? view(a) : null;
+  },
+  async getException(id) { return store.exceptions.find((e) => e.id === id) ?? null; },
+  async logWhatsApp(e) { console.log(`[whatsapp:${e.status}] ${e.template} → ${e.to_phone} ${e.error ?? ""}`); },
   async setBarberHours(id, hours) {
     const b = store.barbers.find((x) => x.id === id);
     if (b) b.hours = hours;

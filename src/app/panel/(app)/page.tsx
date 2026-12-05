@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { getRepo } from "@/lib/repo";
 import { hoursFor } from "@/lib/availability";
 import { DOW_LONG, addDays, fmtDate, isDate, local, money, toInstant, todayLocal, weekday } from "@/lib/time";
@@ -12,18 +12,22 @@ const LABEL = { booked: "reservado", done: "atendido", no_show: "no vino", cance
 const ERR: Record<string, string> = { ocupado: "Ese horario ya está ocupado para ese barbero.", datos: "Revisá los datos del turno." };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<{ d?: string; e?: string; ok?: string }> }) {
-  await requireAdmin();
+  const session = await requireStaff();
+  const mine = session.role === "barber" ? session.barberId : null;
   const sp = await searchParams;
   const day = isDate(sp.d) ? sp.d : todayLocal();
   const repo = getRepo();
-  const [barbers, services, appts, exceptions, waitlist, notifs] = await Promise.all([
+  const [allBarbers, services, allAppts, exceptions, waitlist, notifs] = await Promise.all([
     repo.getBarbers(),
     repo.getServices(),
     repo.listAppointments(toInstant(day, "00:00").toISOString(), toInstant(addDays(day, 1), "00:00").toISOString()),
     repo.getExceptions(day, day),
     repo.listWaitlist(day),
-    repo.listNotifications(30),
+    mine ? Promise.resolve([]) : repo.listNotifications(30),
   ]);
+  const barbers = mine ? allBarbers.filter((b) => b.id === mine) : allBarbers;
+  const appts = mine ? allAppts.filter((a) => a.barber_id === mine) : allAppts;
+  const wl = mine ? waitlist.filter((w) => !w.barber_id || w.barber_id === mine) : waitlist;
   const active = appts.filter((a) => a.status !== "cancelled");
   const expected = active.reduce((s, a) => s + a.price, 0);
 
@@ -81,7 +85,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           <form className="form" action={manualBookingAction}>
             <input type="hidden" name="date" value={day} />
             <div className="row">
-              <label>Barbero<select name="barber">{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              {!mine && <label>Barbero<select name="barber">{barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
               <label>Hora<input name="time" type="time" step={900} required /></label>
             </div>
             <label>Servicio<select name="service">{services.map((s) => <option key={s.id} value={s.id}>{s.name} · {money(s.price)}</option>)}</select></label>
@@ -95,7 +99,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
 
         <div className="card sec">
           <h3>Lista de espera · {fmtDate(day)}</h3>
-          {waitlist.length ? waitlist.map((w) => (
+          {wl.length ? wl.map((w) => (
             <div key={w.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "6px 0" }}>
               <span><b>{w.name}</b><br /><small>{w.phone}{"notified_at" in w && w.notified_at ? " · avisado" : ""}</small></span>
               <span className="btns">
@@ -106,7 +110,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           )) : <small>Nadie en espera.</small>}
         </div>
 
-        <div className="card">
+        {!mine && <div className="card">
           <div className="colh"><h3>Avisos</h3>{notifs.some((n) => !n.read) && <form action={markReadAction}><button className="btn alt sm">Marcar leídos</button></form>}</div>
           {notifs.length ? (
             <ul className="feed">
@@ -116,7 +120,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
               })}
             </ul>
           ) : <small>Todavía no hay avisos. Acá aparecen las reservas nuevas, cancelaciones y reprogramaciones.</small>}
-        </div>
+        </div>}
       </div>
     </div>
   );
