@@ -17,8 +17,13 @@ npm run dev        # http://localhost:3000
 Sin claves arranca en **modo demo** (datos en memoria). Para usar la base real, copiá `.env.example` a `.env.local` y completalo.
 
 ## Base de datos
-Supabase → SQL Editor → pegar `supabase/schema.sql` → Run.
+Supabase → SQL Editor → pegar y correr, en orden:
+1. `supabase/schema.sql`
+2. `supabase/002_panel.sql`
+
+## Panel del negocio
+`/panel` — entra con la contraseña del secret `ADMIN_PASSWORD` (en Cloudflare). En modo demo la contraseña es `demo`.
+Agenda por barbero, Atendido / No vino / Cancelar, turnos a mano, lista de espera, avisos, clientes, caja y ajustes (local, servicios, barberos y horarios, días libres, fotos).
 
 ## Próximos pasos
-2. Conectar Supabase · 3. Publicar (hosting + urbancuts.com.ar) · 4. Panel del negocio con login ·
 5. Seña con Mercado Pago · 6. Recordatorios WhatsApp/email · 7. Campañas, sorteos y reportes.

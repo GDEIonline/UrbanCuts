@@ -99,5 +99,83 @@ export function supabaseRepo(url: string, key: string): Repo {
         .filter((f) => /\.(jpe?g|png|webp)$/i.test(f.name))
         .map((f) => db.storage.from("galeria").getPublicUrl(f.name).data.publicUrl);
     },
+
+    // ---------- Panel ----------
+    async listAppointments(fromISO, toISO) {
+      const rows = must(await db.from("appointments").select(VIEW).gte("starts_at", fromISO).lt("starts_at", toISO).order("starts_at")) as Row[];
+      return rows.map(view);
+    },
+    async listWaitlist(date) {
+      return must(await db.from("waitlist").select("*").eq("date", date).order("created_at"));
+    },
+    async markWaitlistNotified(id) {
+      must(await db.from("waitlist").update({ notified_at: new Date().toISOString() }).eq("id", id));
+    },
+    async listNotifications(limit) {
+      return must(await db.from("notifications").select("*").order("created_at", { ascending: false }).limit(limit));
+    },
+    async markNotificationsRead() {
+      must(await db.from("notifications").update({ read: true }).eq("read", false));
+    },
+    async listClients() {
+      return must(await db.from("client_stats").select("*").order("last_visit", { ascending: false, nullsFirst: false }));
+    },
+    async setClientStamps(clientId, stamps) {
+      must(await db.from("clients").update({ stamps }).eq("id", clientId));
+    },
+    async listExpenses(from, to) {
+      return must(await db.from("expenses").select("id,date,description,amount").gte("date", from).lte("date", to).order("date"));
+    },
+    async addExpense(e) {
+      must(await db.from("expenses").insert(e));
+    },
+    async deleteExpense(id) {
+      must(await db.from("expenses").delete().eq("id", id));
+    },
+    async updateShop(patch) {
+      must(await db.from("shop_settings").update(patch).eq("id", 1));
+    },
+    async listAllServices() {
+      return must(await db.from("services").select("id,name,minutes,price,active,sort").order("sort"));
+    },
+    async saveService(s) {
+      const { id, ...rest } = s;
+      if (id) must(await db.from("services").update(rest).eq("id", id));
+      else must(await db.from("services").insert(rest));
+    },
+    async listAllBarbers() {
+      const rows = must(await db.from("barbers").select("id,name,active,sort,barber_hours(weekday,start_time,end_time)").order("sort")) as Row[];
+      return rows.map((r) => ({
+        id: String(r.id), name: String(r.name), active: Boolean(r.active), sort: Number(r.sort),
+        hours: ((r.barber_hours as Row[]) ?? []).map((h) => ({ weekday: Number(h.weekday), start: hhmm(String(h.start_time))!, end: hhmm(String(h.end_time))! })),
+      }));
+    },
+    async saveBarber(b) {
+      const { id, ...rest } = b;
+      if (id) { must(await db.from("barbers").update(rest).eq("id", id)); return id; }
+      return String((must(await db.from("barbers").insert(rest).select("id").single()) as Row).id);
+    },
+    async setBarberHours(barberId, hours) {
+      must(await db.from("barber_hours").delete().eq("barber_id", barberId));
+      if (hours.length) must(await db.from("barber_hours").insert(hours.map((h) => ({ barber_id: barberId, weekday: h.weekday, start_time: h.start, end_time: h.end }))));
+    },
+    async listExceptionsAdmin(from) {
+      const rows = must(await db.from("barber_exceptions").select("id,barber_id,date,kind,start_time,end_time").gte("date", from).order("date")) as Row[];
+      return rows.map((r) => ({ id: String(r.id), barber_id: String(r.barber_id), date: String(r.date), kind: r.kind as "off" | "hours", start: hhmm(r.start_time as string | null), end: hhmm(r.end_time as string | null) }));
+    },
+    async addException(e) {
+      must(await db.from("barber_exceptions").insert({ barber_id: e.barber_id, date: e.date, kind: e.kind, start_time: e.start, end_time: e.end }));
+    },
+    async deleteException(id) {
+      must(await db.from("barber_exceptions").delete().eq("id", id));
+    },
+    async uploadPhoto(name, data, type) {
+      const r = await db.storage.from("galeria").upload(name, data, { contentType: type, upsert: false });
+      if (r.error) throw new Error(r.error.message);
+    },
+    async deletePhoto(url) {
+      const name = decodeURIComponent(url.split("/galeria/").pop() ?? "");
+      if (name) await db.storage.from("galeria").remove([name]);
+    },
   };
 }

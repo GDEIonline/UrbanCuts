@@ -21,3 +21,10 @@ export const mapsUrl = (shop: ShopLike) =>
 
 export const mapsEmbed = (address: string) =>
   `https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`;
+
+/** Link de WhatsApp para un teléfono argentino guardado como "1155551234". */
+export function waLink(phone: string, text = "") {
+  const d = phone.replace(/\D/g, "");
+  const full = d.startsWith("54") ? d : `549${d}`;
+  return `https://wa.me/${full}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}

@@ -38,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {shop.address && <> · {shop.address}</>}
             {shop.instagram && <> · <a href={`https://instagram.com/${shop.instagram}`} target="_blank" rel="noopener">@{shop.instagram}</a></>}
             {shop.whatsapp && <> · WhatsApp {shop.whatsapp}</>}
+            <Link href="/panel" style={{ float: "right", color: "#8a8d94" }}>Panel</Link>
           </div>
         </footer>
       </body>

@@ -8,6 +8,7 @@ import type {
   NewAppointment,
   Service,
   Shop,
+  WeeklyHours,
 } from "../types";
 
 export class SlotTakenError extends Error {
@@ -46,4 +47,34 @@ export interface Repo {
   findWaitlist(date: string, barberId: string): Promise<WaitlistEntry[]>;
   addNotification(kind: string, text: string): Promise<void>;
   listGallery(): Promise<string[]>;
+
+  // ---------- Panel del negocio ----------
+  listAppointments(fromISO: string, toISO: string): Promise<AppointmentView[]>;
+  listWaitlist(date: string): Promise<WaitlistEntry[]>;
+  markWaitlistNotified(id: string): Promise<void>;
+  listNotifications(limit: number): Promise<Notification[]>;
+  markNotificationsRead(): Promise<void>;
+  listClients(): Promise<ClientStats[]>;
+  setClientStamps(clientId: string, stamps: number): Promise<void>;
+  listExpenses(from: string, to: string): Promise<Expense[]>;
+  addExpense(e: Omit<Expense, "id">): Promise<void>;
+  deleteExpense(id: string): Promise<void>;
+  updateShop(patch: Partial<Shop>): Promise<void>;
+  listAllServices(): Promise<ServiceAdmin[]>;
+  saveService(s: Partial<ServiceAdmin> & { name: string; minutes: number; price: number }): Promise<void>;
+  listAllBarbers(): Promise<BarberAdmin[]>;
+  saveBarber(b: { id?: string; name: string; active: boolean; sort: number }): Promise<string>;
+  setBarberHours(barberId: string, hours: WeeklyHours[]): Promise<void>;
+  listExceptionsAdmin(from: string): Promise<ExceptionAdmin[]>;
+  addException(e: Omit<ExceptionAdmin, "id">): Promise<void>;
+  deleteException(id: string): Promise<void>;
+  uploadPhoto(name: string, data: ArrayBuffer, type: string): Promise<void>;
+  deletePhoto(url: string): Promise<void>;
 }
+
+export type Notification = { id: string; kind: string; text: string; read: boolean; created_at: string };
+export type ClientStats = Client & { visits: number; last_visit: string | null; next_visit: string | null; created_at: string };
+export type Expense = { id: string; date: string; description: string; amount: number };
+export type ServiceAdmin = Service & { active: boolean; sort: number };
+export type BarberAdmin = Barber & { active: boolean; sort: number };
+export type ExceptionAdmin = Exception & { id: string };
