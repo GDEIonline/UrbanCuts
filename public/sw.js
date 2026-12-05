@@ -2,7 +2,7 @@
 // Hace que la app instalada abra rápido y muestre un aviso si no hay internet.
 // Nunca guarda en caché páginas con datos (turnos, panel): siempre se piden al servidor.
 
-const VERSION = "uc-v2";
+const VERSION = "uc-v3";
 const STATIC = `${VERSION}-static`;
 const OFFLINE = "/offline";
 

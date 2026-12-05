@@ -3,6 +3,7 @@ import "@fontsource/big-shoulders-display/800";
 import "@fontsource/work-sans/400";
 import "@fontsource/work-sans/500";
 import "@fontsource/work-sans/600";
+import "@fontsource/yellowtail/400";
 import "./globals.css";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="top">
           <div className="wrap">
-            <Link className="logo" href="/">Urban<i>Cuts</i></Link>
+            <Link className="logo" href="/" aria-label="UrbanCuts, inicio">Urban Cuts</Link>
             <Nav />
             <InstallApp />
           </div>
