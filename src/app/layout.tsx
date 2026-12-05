@@ -6,18 +6,21 @@ import "@fontsource/work-sans/600";
 import "./globals.css";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { InstallApp } from "@/components/InstallApp";
 import { getRepo } from "@/lib/repo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "https://urbancuts.com.ar"),
   title: { default: "UrbanCuts · Reservá tu corte", template: "%s · UrbanCuts" },
   description: "Reservá tu corte en UrbanCuts las 24 horas. Elegí barbero y horario, y juntá sellos para tu corte gratis.",
+  applicationName: "UrbanCuts",
+  appleWebApp: { capable: true, title: "UrbanCuts", statusBarStyle: "black-translucent" },
   openGraph: { title: "UrbanCuts · Reservá tu corte", description: "Turnos online las 24 horas.", locale: "es_AR", type: "website" },
 };
 
 export const dynamic = "force-dynamic";
 
-export const viewport: Viewport = { themeColor: "#121317" };
+export const viewport: Viewport = { themeColor: "#121317", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const shop = await getRepo().getShop();
@@ -28,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap">
             <Link className="logo" href="/">Urban<i>Cuts</i></Link>
             <Nav />
+            <InstallApp />
           </div>
           <div className="pole" />
         </header>

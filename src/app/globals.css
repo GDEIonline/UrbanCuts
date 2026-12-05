@@ -164,3 +164,16 @@ details.del > summary { list-style: none; }
 details.del > summary::-webkit-details-marker { display: none; }
 details.del[open] > summary { background: var(--soft); }
 details.del .note { max-width: 280px; font-size: 14px; }
+
+/* Instalar app */
+.install { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a3d45; background: transparent; color: #fff; border-radius: 999px; padding: 8px 14px; min-height: 40px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.install:hover { border-color: #fff; }
+.install-dlg { border: 0; border-radius: 16px; padding: 22px; max-width: min(92vw, 420px); background: var(--card); color: var(--ink); box-shadow: 0 20px 60px #0007; }
+.install-dlg::backdrop { background: #0009; }
+.install-dlg ol { padding-left: 20px; margin: 12px 0 18px; display: grid; gap: 8px; }
+/* App instalada en iPhone: deja lugar para la barra de estado */
+@media (display-mode: standalone) { .top { padding-top: env(safe-area-inset-top); } }
+@media (max-width: 700px) {
+  .top .nav { order: 3; width: 100%; }
+  .install { padding: 6px 12px; min-height: 36px; }
+}
