@@ -45,6 +45,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
               />
             </div>
             <aside className="card info">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt={`${shop.name} Barber Shop`} width={700} height={689} className="brand" />
               <h3>{shop.name} barbería</h3>
               <dl>
                 {shop.hours_text && <><dt>Horario</dt><dd>{shop.hours_text}</dd></>}

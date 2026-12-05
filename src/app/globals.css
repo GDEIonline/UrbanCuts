@@ -177,3 +177,5 @@ details.del .note { max-width: 280px; font-size: 14px; }
   .top .nav { order: 3; width: 100%; }
   .install { padding: 6px 12px; min-height: 36px; }
 }
+/* El logo está pensado para fondo oscuro: siempre va sobre su placa negra */
+.brand { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 auto 14px; background: var(--night); border-radius: 14px; padding: 14px 18px; box-sizing: border-box; }

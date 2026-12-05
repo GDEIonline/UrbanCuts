@@ -14,6 +14,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <section className="band">
       <div className="wrap" style={{ maxWidth: 440 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="UrbanCuts Barber Shop" width={700} height={689} className="brand" style={{ maxWidth: 180, margin: "0 0 12px" }} />
         <h1>Panel del negocio</h1>
         <p className="lead">Elegí quién sos e ingresá tu contraseña.</p>
         {panelEnabled() ? (
