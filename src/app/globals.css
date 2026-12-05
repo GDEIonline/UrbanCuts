@@ -1,49 +1,114 @@
+/* UrbanCuts — sistema visual
+   Idea: el poste de barbero. Franjas rojo/blanco/azul como hilo de toda la página.
+   Tinta casi negra, rojo poste, azul de apoyo. Big Shoulders Display + Work Sans. */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f3, #0e0f12);
+  --card: light-dark(#ffffff, #17191e);
+  --ink: light-dark(#121317, #efefec);
+  --mut: light-dark(#5b5e66, #a2a5ac);
+  --line: light-dark(#e2e2de, #2a2d34);
+  --soft: light-dark(#f0f0ec, #20232a);
+  --red: #d3202e;
+  --blue: light-dark(#1d47c4, #7b9cff);
+  --ok: light-dark(#11804a, #4fd18b);
+  --night: #121317;
+  --display: "Big Shoulders Display", Impact, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 80px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 "Work Sans", system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3 { font-family: var(--display); font-weight: 800; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(36px, 5vw, 52px); }
+h2 { font-size: 32px; }
+h3 { font-size: 22px; }
+a { color: var(--blue); }
+small, .mut { color: var(--mut); }
+button, input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-html {
-  height: 100%;
-}
+.band { padding: clamp(24px, 4vw, 56px) max(5vw, 16px); }
+.wrap { max-width: 1240px; margin: 0 auto; }
+.lead { margin: 6px 0 22px; color: var(--mut); max-width: 62ch; }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
+/* Header + poste */
+.top { background: var(--night); color: #f2f2f0; position: sticky; top: 0; z-index: 20; }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px max(5vw, 16px); }
+.logo { font: 800 30px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; letter-spacing: .5px; }
+.logo i { font-style: normal; color: var(--red); }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.nav a { color: #d8d8d4; text-decoration: none; padding: 10px 14px; border-radius: 999px; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
+.nav a:hover { color: #fff; }
+.nav a[aria-current="page"] { background: #fff; color: var(--night); }
+.pole { height: 8px; background: repeating-linear-gradient(-45deg, var(--red) 0 14px, #fff 14px 28px, #1d47c4 28px 42px, #fff 42px 56px); background-size: 79px 8px; animation: roll 3s linear infinite; }
+@keyframes roll { to { background-position: 79px 0; } }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+/* Bloques */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: clamp(16px, 2.4vw, 24px); }
+.note { background: var(--soft); border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+.ok { color: var(--ok); font-weight: 600; }
+.err { color: var(--red); font-weight: 600; }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
+/* Pasos de reserva */
+.step { padding: 18px 0; border-top: 1px solid var(--line); }
+.step:first-child { border-top: 0; padding-top: 0; }
+.step h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.step.dim { opacity: .45; }
+.n { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 17px; flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips.row1 { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 14px; min-height: 44px; cursor: pointer; text-align: left; display: flex; flex-direction: column; line-height: 1.25; scroll-snap-align: start; }
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.chip:disabled { opacity: .35; cursor: not-allowed; }
+.day { min-width: 66px; align-items: center; text-align: center; flex: none; }
+.day b { font: 800 22px var(--display); }
+.day.full small:last-child { color: var(--red); }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+.times .chip { align-items: center; white-space: nowrap; font-weight: 600; }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+/* Formularios */
+.form { display: grid; gap: 12px; max-width: 560px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+label { display: grid; gap: 4px; font-weight: 500; font-size: 15px; }
+input, select, textarea { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.btn { border: 0; background: var(--red); color: #fff; border-radius: 999px; padding: 12px 22px; font-weight: 600; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn.alt { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.dark { background: var(--ink); color: var(--bg); }
+.btn.sm { padding: 8px 14px; min-height: 40px; font-size: 14px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
-}
+/* Info del local */
+.info dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0; }
+.info dt { color: var(--mut); }
+.info dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Galería y mapa */
+.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.tile { aspect-ratio: 4/5; border-radius: 12px; overflow: hidden; position: relative; background: linear-gradient(160deg, #2a2d34, var(--night)); color: #fff; display: flex; align-items: flex-end; padding: 12px; font-weight: 600; }
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile svg { position: absolute; inset: 18% 22% auto; width: 56%; }
+.tile span { position: relative; }
+.map { position: relative; border-radius: 14px; overflow: hidden; min-height: 260px; background: light-dark(#e9ecef, #1d2128); border: 1px solid var(--line); }
+.map iframe, .map svg { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* Turno */
+.ticket { border: 1px solid var(--line); border-left: 6px solid var(--red); border-radius: 12px; padding: 14px 16px; background: var(--card); }
+.ticket .t { font: 800 30px/1.1 var(--display); white-space: nowrap; }
+
+/* Cartón de sellos */
+.stamp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.st { aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--line); display: grid; place-items: center; font: 800 22px var(--display); color: var(--mut); }
+.st.on { border: 0; font-size: 0; background: repeating-linear-gradient(-45deg, var(--red) 0 8px, #fff 8px 12px, #1d47c4 12px 20px, #fff 20px 24px); box-shadow: inset 0 0 0 6px var(--card); }
+.st.on::after { content: "✓"; color: #fff; background: var(--night); border-radius: 50%; width: 46%; aspect-ratio: 1; display: grid; place-items: center; font-size: 18px; }
+
+.foot { background: var(--night); color: #cfcfcb; font-size: 14px; }
+.foot a { color: #fff; }
