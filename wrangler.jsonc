@@ -6,6 +6,11 @@
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Valores públicos (no secretos). La clave SUPABASE_SECRET_KEY va sólo como Secret en Cloudflare.
+  "vars": {
+    "SITE_URL": "https://urbancuts.com.ar",
+    "SUPABASE_URL": "https://lttmmccckxbpqinzqpnb.supabase.co"
+  },
   "observability": { "enabled": true },
   // Mantiene las variables cargadas en el panel de Cloudflare en cada publicación
   "keep_vars": true
