@@ -179,3 +179,12 @@ details.del .note { max-width: 280px; font-size: 14px; }
 }
 /* El logo está pensado para fondo oscuro: siempre va sobre su placa negra */
 .brand { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 auto 14px; background: var(--night); border-radius: 14px; padding: 14px 18px; box-sizing: border-box; }
+
+/* Avisos en el celular (panel) */
+.pushbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: -8px 0 18px; font-size: 15px; }
+.pushbar.on { background: color-mix(in srgb, var(--ok) 10%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.pushbar > svg { flex: none; color: var(--red); }
+.pushbar.on > svg { color: var(--ok); }
+.pushtxt { flex: 1 1 260px; }
+.pushtxt span { color: var(--mut); }
+.pushmsg { display: block; margin-top: 2px; color: var(--ink) !important; font-weight: 500; }

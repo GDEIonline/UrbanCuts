@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "crypto";
 import type { Appointment, Client, Shop } from "../types";
 import { addDays, toInstant, todayLocal } from "../time";
-import { SlotTakenError, type BarberAdmin, type ExceptionAdmin, type Expense, type Notification, type Repo, type ServiceAdmin, type WaitlistEntry } from "./types";
+import { SlotTakenError, type BarberAdmin, type ExceptionAdmin, type Expense, type Notification, type Repo, type PushSubscriptionRow, type ServiceAdmin, type WaitlistEntry } from "./types";
 
 // Modo demo: datos en memoria, para ver la página funcionando antes de conectar Supabase.
 // Se borran cada vez que se reinicia el servidor.
@@ -17,6 +17,8 @@ type Store = {
   notifs: Notification[];
   expenses: Expense[];
   photos: string[];
+  secrets: Record<string, string>;
+  pushSubs: PushSubscriptionRow[];
 };
 
 function seed(): Store {
@@ -36,7 +38,7 @@ function seed(): Store {
       id: "b" + (i + 1), name, active: true, sort: i + 1, phone: null, notify_whatsapp: true, has_access: false, access_hash: null,
       hours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "10:00", end: "20:00" })),
     })),
-    exceptions: [], clients: [], appts: [], waitlist: [], notifs: [], expenses: [], photos: [],
+    exceptions: [], clients: [], appts: [], waitlist: [], notifs: [], expenses: [], photos: [], secrets: {}, pushSubs: [],
   };
   // Algunos turnos de ejemplo para ver el panel con datos
   const names = ["Juan Pérez", "Tomás Díaz", "Franco Ruiz", "Bruno Gómez"];
@@ -200,6 +202,21 @@ export const demoRepo: Repo = {
     store.clients = store.clients.filter((x) => x.id !== id);
   },
   async getException(id) { return store.exceptions.find((e) => e.id === id) ?? null; },
+  async getSecret(key) { return store.secrets[key] ?? null; },
+  async ensureSecret(key, value) { return (store.secrets[key] ??= value); },
+  async savePushSubscription(sub) {
+    const old = store.pushSubs.find((x) => x.endpoint === sub.endpoint);
+    if (old) { Object.assign(old, sub); return old.id; }
+    const id = randomUUID();
+    store.pushSubs.push({ ...sub, id });
+    return id;
+  },
+  async deletePushSubscription(by) {
+    store.pushSubs = store.pushSubs.filter((x) => !((by.id && x.id === by.id) || (by.endpoint && x.endpoint === by.endpoint) || (by.barberId && x.barber_id === by.barberId)));
+  },
+  async listPushSubscriptions(t) {
+    return store.pushSubs.filter((x) => (t.admin && x.role === "admin") || (x.barber_id && t.barberIds.includes(x.barber_id)));
+  },
   async logWhatsApp(e) { console.log(`[whatsapp:${e.status}] ${e.template} → ${e.to_phone} ${e.error ?? ""}`); },
   async setBarberHours(id, hours) {
     const b = store.barbers.find((x) => x.id === id);

@@ -185,6 +185,31 @@ export function supabaseRepo(url: string, key: string): Repo {
       const r = must(await db.from("barber_exceptions").select("id,barber_id,date,kind,start_time,end_time").eq("id", id).maybeSingle()) as Row | null;
       return r ? { id: String(r.id), barber_id: String(r.barber_id), date: String(r.date), kind: r.kind as "off" | "hours", start: hhmm(r.start_time as string | null), end: hhmm(r.end_time as string | null) } : null;
     },
+    async getSecret(key) {
+      const r = must(await db.from("app_secrets").select("value").eq("key", key).maybeSingle()) as Row | null;
+      return r ? String(r.value) : null;
+    },
+    async ensureSecret(key, value) {
+      await db.from("app_secrets").upsert({ key, value }, { onConflict: "key", ignoreDuplicates: true });
+      return String((must(await db.from("app_secrets").select("value").eq("key", key).single()) as Row).value);
+    },
+    async savePushSubscription(s) {
+      const r = must(await db.from("push_subscriptions").upsert(s, { onConflict: "endpoint" }).select("id").single()) as Row;
+      return String(r.id);
+    },
+    async deletePushSubscription(by) {
+      let q = db.from("push_subscriptions").delete();
+      if (by.id) q = q.eq("id", by.id);
+      else if (by.endpoint) q = q.eq("endpoint", by.endpoint);
+      else if (by.barberId) q = q.eq("barber_id", by.barberId);
+      else return;
+      must(await q);
+    },
+    async listPushSubscriptions(t) {
+      const ors = [t.admin && "role.eq.admin", t.barberIds.length && `barber_id.in.(${t.barberIds.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).join(",")})`].filter(Boolean);
+      if (!ors.length) return [];
+      return must(await db.from("push_subscriptions").select("id,endpoint,p256dh,auth,role,barber_id,device").or(ors.join(",")));
+    },
     async logWhatsApp(e) {
       await db.from("whatsapp_log").insert({ ...e, error: e.error ?? null });
     },

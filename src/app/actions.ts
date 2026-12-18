@@ -5,6 +5,7 @@ import { getRepo, SlotTakenError } from "@/lib/repo";
 import { addDays, fmtDate, isDate, isTime, local, toInstant, todayLocal } from "@/lib/time";
 import type { AppointmentView } from "@/lib/types";
 import { notifyBarber } from "@/lib/notify-barber";
+import { alertStaff } from "@/lib/alerts";
 import { normPhone, phoneCandidates } from "@/lib/phone";
 
 // Estas funciones las llama el navegador, pero corren en el servidor:
@@ -131,6 +132,7 @@ export async function createBooking(input: BookingInput): Promise<Result<{ booki
     const v = (await ctx.repo.getAppointmentByToken(a.manage_token))!;
     await ctx.repo.addNotification("booking", `Reserva nueva: ${name} · ${fmtDate(input.date)} ${input.time} · ${svc.name} con ${v.barber_name}`);
     notifyBarber({ kind: "booking", appointmentId: a.id });
+    alertStaff({ kind: "booking", appointmentId: a.id }, { kind: "client" });
     return { ok: true, booking: summary(v) };
   } catch (e) {
     if (e instanceof SlotTakenError) return { ok: false, error: "Ese horario se acaba de ocupar. Elegí otro." };
@@ -164,6 +166,7 @@ export async function rescheduleBooking(token: string, input: { serviceId: strin
   await repo.addNotification("reschedule", `Reprogramación: ${a.client_name} pasó de ${fmtDate(before.date)} ${before.time} a ${fmtDate(input.date)} ${input.time}`);
   await offerToWaitlist(before.date, a.barber_id, before.time);
   notifyBarber({ kind: "reschedule", appointmentId: a.id, before: { ...before, barberId: a.barber_id } });
+  alertStaff({ kind: "reschedule", appointmentId: a.id, before: { ...before, barberId: a.barber_id } }, { kind: "client" });
   return { ok: true, booking: summary((await repo.getAppointmentByToken(token))!) };
 }
 
@@ -182,6 +185,7 @@ export async function cancelBooking(token: string): Promise<Result<object>> {
   await repo.addNotification("cancel", `Cancelación: ${a.client_name} · ${fmtDate(l.date)} ${l.time} con ${a.barber_name}`);
   await offerToWaitlist(l.date, a.barber_id, l.time);
   notifyBarber({ kind: "cancel", appointmentId: a.id });
+  alertStaff({ kind: "cancel", appointmentId: a.id }, { kind: "client" });
   return { ok: true };
 }
 
@@ -218,6 +222,7 @@ export async function joinWaitlist(input: { date: string; barberId: string; serv
   const repo = getRepo();
   await repo.addWaitlist({ date: input.date, barber_id: input.barberId === "any" ? null : input.barberId, service_id: input.serviceId || null, name, phone });
   await repo.addNotification("waitlist", `Lista de espera: ${name} para el ${fmtDate(input.date)}`);
+  alertStaff({ kind: "waitlist", date: input.date, name, barberId: input.barberId === "any" ? null : input.barberId }, { kind: "client" });
   return { ok: true };
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 import { getRepo } from "@/lib/repo";
 import { PanelTabs } from "@/components/PanelTabs";
+import { PushToggle } from "@/components/PushToggle";
 import { logoutAction } from "../actions";
 
 export const metadata: Metadata = { title: "Panel", robots: { index: false } };
@@ -18,6 +19,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <PanelTabs role={s.role} />
           <form action={logoutAction}><button className="btn alt sm">Salir</button></form>
         </nav>
+        <PushToggle />
         {children}
       </div>
     </section>

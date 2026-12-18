@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { pushPublicKey, sendPush } from "@/lib/push";
 import { login, logout, requireAdmin, requireStaff, type Session } from "@/lib/auth";
 import { getRepo, SlotTakenError } from "@/lib/repo";
 import { hashPassword } from "@/lib/password";
 import { normPhone } from "@/lib/phone";
 import { notifyBarber } from "@/lib/notify-barber";
+import { alertStaff, type Actor } from "@/lib/alerts";
 import { fmtDate, isDate, isTime, local, toInstant, todayLocal } from "@/lib/time";
 import type { AppointmentStatus, WeeklyHours } from "@/lib/types";
 
@@ -19,6 +22,7 @@ const int = (f: FormData, k: string) => Math.max(0, Math.round(Number(f.get(k)) 
 const digits = (s: string) => normPhone(s);
 const refresh = () => revalidatePath("/", "layout");
 const canTouch = (s: Session, barberId: string) => s.role === "admin" || s.barberId === barberId;
+const actorOf = (s: Session): Actor => (s.role === "admin" ? { kind: "admin" } : { kind: "barber", barberId: s.barberId });
 
 export async function loginAction(f: FormData) {
   if (await login(str(f, "who", 60), str(f, "password"))) redirect("/panel");
@@ -26,8 +30,54 @@ export async function loginAction(f: FormData) {
 }
 
 export async function logoutAction() {
+  // Si este celular tenía avisos activados, se apagan: el que sale ya no debería recibirlos.
+  const jar = await cookies();
+  const pushId = jar.get(PUSH_COOKIE)?.value;
+  if (pushId) { await getRepo().deletePushSubscription({ id: pushId }).catch(() => {}); jar.delete(PUSH_COOKIE); }
   await logout();
   redirect("/panel/login");
+}
+
+// ---------- Avisos en el celular ----------
+const PUSH_COOKIE = "uc_push";
+
+export async function pushKeyAction() {
+  await requireStaff();
+  return pushPublicKey();
+}
+
+type BrowserSubscription = { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+
+export async function subscribePushAction(sub: BrowserSubscription, device: string) {
+  const s = await requireStaff();
+  const endpoint = String(sub?.endpoint ?? ""), p256dh = String(sub?.keys?.p256dh ?? ""), auth = String(sub?.keys?.auth ?? "");
+  if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return { ok: false as const };
+  const id = await getRepo().savePushSubscription({
+    endpoint, p256dh, auth,
+    role: s.role, barber_id: s.role === "barber" ? s.barberId : null,
+    device: device.slice(0, 120) || null,
+  });
+  (await cookies()).set(PUSH_COOKIE, id, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 365 * 86400 });
+  return { ok: true as const };
+}
+
+export async function unsubscribePushAction(endpoint: string) {
+  await requireStaff();
+  if (endpoint) await getRepo().deletePushSubscription({ endpoint });
+  (await cookies()).delete(PUSH_COOKIE);
+}
+
+/** Manda un aviso de prueba sólo a este celular. */
+export async function testPushAction() {
+  const s = await requireStaff();
+  const id = (await cookies()).get(PUSH_COOKIE)?.value;
+  const repo = getRepo();
+  const mine = id ? (await repo.listPushSubscriptions(s.role === "admin" ? { admin: true, barberIds: [] } : { admin: false, barberIds: [s.barberId] })).find((x) => x.id === id) : null;
+  if (!mine) return 0;
+  // Se envía a todas las del mismo dueño/barbero, pero el contenido deja claro que es una prueba.
+  return sendPush(s.role === "admin" ? { admin: true, barberIds: [] } : { admin: false, barberIds: [s.barberId] }, {
+    title: "UrbanCuts · prueba", body: "Las notificaciones están funcionando ✓", url: "/panel", tag: "prueba",
+  });
 }
 
 // ---------- Agenda ----------
@@ -50,6 +100,7 @@ export async function setStatusAction(f: FormData) {
     const who = s.role === "admin" ? "negocio" : s.name;
     await repo.addNotification("cancel", `Cancelación (${who}): ${a.client_name} · ${fmtDate(l.date)} ${l.time} con ${a.barber_name}`);
     if (s.role === "admin") notifyBarber({ kind: "cancel", appointmentId: a.id });
+    alertStaff({ kind: "cancel", appointmentId: a.id }, actorOf(s));
   }
   refresh();
 }
@@ -105,6 +156,7 @@ export async function manualBookingAction(f: FormData) {
   }
   // Si lo cargó el dueño, el barbero se entera por WhatsApp. Si lo cargó el propio barbero, no hace falta.
   if (s.role === "admin") notifyBarber({ kind: "booking", appointmentId: id });
+  alertStaff({ kind: "booking", appointmentId: id }, actorOf(s));
   refresh();
   redirect(`${back}&ok=1`);
 }
@@ -201,7 +253,10 @@ export async function saveBarberAction(f: FormData) {
   });
   await repo.setBarberHours(id, readWeek(f));
   if (password) await repo.setBarberAccess(id, await hashPassword(password));
-  if (f.get("remove_access") === "on") await repo.setBarberAccess(id, null);
+  if (f.get("remove_access") === "on") {
+    await repo.setBarberAccess(id, null);
+    await repo.deletePushSubscription({ barberId: id }); // deja de recibir avisos en su celular
+  }
   refresh();
   redirect("/panel/ajustes?ok=barberos#barberos");
 }

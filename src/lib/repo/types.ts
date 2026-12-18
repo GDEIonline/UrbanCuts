@@ -74,6 +74,14 @@ export interface Repo {
   /** Borra el cliente con sus turnos y su lista de espera. */
   deleteClient(id: string): Promise<void>;
   getException(id: string): Promise<ExceptionAdmin | null>;
+  // ---------- Notificaciones push ----------
+  getSecret(key: string): Promise<string | null>;
+  /** Guarda la clave sólo si no existe y devuelve la que quedó guardada (evita pisarla si dos pedidos llegan juntos). */
+  ensureSecret(key: string, value: string): Promise<string>;
+  savePushSubscription(s: Omit<PushSubscriptionRow, "id">): Promise<string>;
+  deletePushSubscription(by: { id?: string; endpoint?: string; barberId?: string }): Promise<void>;
+  /** Suscripciones del dueño (admin) y/o de ciertos barberos. */
+  listPushSubscriptions(target: { admin: boolean; barberIds: string[] }): Promise<PushSubscriptionRow[]>;
   logWhatsApp(e: { to_phone: string; template: string; status: "sent" | "error" | "skipped"; error?: string | null }): Promise<void>;
   setBarberHours(barberId: string, hours: WeeklyHours[]): Promise<void>;
   listExceptionsAdmin(from: string): Promise<ExceptionAdmin[]>;
@@ -83,6 +91,7 @@ export interface Repo {
   deletePhoto(url: string): Promise<void>;
 }
 
+export type PushSubscriptionRow = { id: string; endpoint: string; p256dh: string; auth: string; role: "admin" | "barber"; barber_id: string | null; device: string | null };
 export type Notification = { id: string; kind: string; text: string; read: boolean; created_at: string };
 export type ClientStats = Client & { visits: number; last_visit: string | null; next_visit: string | null; created_at: string };
 export type Expense = { id: string; date: string; description: string; amount: number };
